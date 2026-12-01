@@ -1,7 +1,8 @@
 # blockr.dm 0.0.104
 
-* A value filter's dropdown greys the values the other columns' picks leave
-  no rows for and lists them last (#55). Every value stays in the list, and a
+* A value filter's dropdown shows each value's row count under the other
+  columns' picks, and greys the values left with no rows and lists them last
+  (#55). Every value stays in the list, and a
   picked value with no rows stays picked; the filter itself is unchanged.
   With OR nothing is greyed. On a dm only picks on the same table count.
 

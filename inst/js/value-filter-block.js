@@ -403,31 +403,38 @@
       return opts.filter((o) => !isEmpty(o)).concat(opts.filter(isEmpty));
     }
 
-    // The values of a column that have no rows under the other picks.
-    _emptyValues(key) {
-      const out = new Set();
+    // A column's row counts under the other picks, by value.
+    _counts(key) {
+      const out = new Map();
       (this.colValues[key] || []).forEach((o) => {
-        if (typeof o === 'object' && o !== null && o.count === 0) {
-          out.add(String(o.value));
+        if (typeof o === 'object' && o !== null && typeof o.count === 'number') {
+          out.set(String(o.value), o.count);
         }
       });
       return out;
     }
 
-    // Grey the zero-row values in an open list. Blockr.Select has no option
-    // flag for it, so the rows are marked by their data-value. The listbox
-    // element lives for the select's life and only its rows are rebuilt on a
-    // render, so one observer per select re-marks them after every render.
+    // Show each value's row count in an open list, and grey the values at
+    // 0. Blockr.Select has no option field for either, so the rows are
+    // marked by their data-value: the count goes in data-bi-count, which the
+    // CSS prints. The listbox element lives for the select's life and only
+    // its rows are rebuilt on a render, so one observer per select re-marks
+    // them after every render.
     _markEmptyRows(key, sel) {
       const wrap = sel && this._selectWraps[key];
       const ctl = wrap && wrap.querySelector('[aria-controls]');
       const listbox = ctl && document.getElementById(ctl.getAttribute('aria-controls'));
       if (!listbox) return;
       const mark = () => {
-        const empty = this._emptyValues(key);
+        const counts = this._counts(key);
         listbox.querySelectorAll('.blockr-select__option[data-value]').forEach((row) => {
-          row.classList.toggle('bi-filter-opt-empty',
-            empty.has(row.getAttribute('data-value')));
+          const n = counts.get(row.getAttribute('data-value'));
+          if (n == null) {
+            row.removeAttribute('data-bi-count');
+          } else {
+            row.setAttribute('data-bi-count', n.toLocaleString());
+          }
+          row.classList.toggle('bi-filter-opt-empty', n === 0);
         });
       };
       if (!this._emptyObservers[key] || this._emptyObservers[key].target !== listbox) {
