@@ -261,3 +261,14 @@
   font-size: 0.75rem;
   color: var(--blockr-color-text-muted, #6b7280);
 }
+
+/* A value the other columns' picks leave no rows for: muted, as in the
+   crossfilter's lists (.dm-cf-tw-row.empty). The JS sinks it to the end of
+   the list and marks the row; a picked value keeps its colour. The list is
+   portalled to <body>, so the rule is not scoped to the block. */
+.blockr-select__option.bi-filter-opt-empty:not(.blockr-select__option--selected) {
+  color: var(--blockr-color-text-muted);
+}
+.blockr-select__option.bi-filter-opt-empty:hover {
+  color: var(--blockr-color-text-default);
+}

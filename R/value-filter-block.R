@@ -237,13 +237,33 @@ value_filter_server <- function(state, drill = FALSE) {
       # JS -> R: lazy value request for one column (fires on dropdown-open).
       # `key` is the qualified key ("table.column" for a dm, bare column
       # name otherwise); only that single column's values are computed.
+      # The request carries the widget's state as it is at the open: a pick
+      # in another column is submitted after a debounce, so `r_state()` can
+      # still lack it, and the list would narrow by the selection before.
+      # `seq` goes back so the widget knows which request an answer is for.
       shiny::observeEvent(input$filter_input_request_values, {
-        key <- input$filter_input_request_values
-        opts <- column_values(shiny::isolate(data()), key)
+        req_in <- input$filter_input_request_values
+        if (is.list(req_in)) {
+          key <- req_in$key
+          st <- if (is.null(req_in$state)) {
+            shiny::isolate(r_state())
+          } else {
+            migrate_value_filter_state(req_in$state)
+          }
+        } else {
+          key <- req_in
+          st <- shiny::isolate(r_state())
+        }
+        opts <- narrowed_column_values(shiny::isolate(data()), key, st)
         if (is.null(opts)) return()
         session$sendCustomMessage(
           "bi-filter-column-values",
-          list(id = ns("filter_input"), key = key, values = opts)
+          list(
+            id = ns("filter_input"),
+            key = key,
+            seq = if (is.list(req_in)) req_in$seq,
+            values = opts
+          )
         )
       })
 
@@ -565,6 +585,158 @@ column_values <- function(data, key) {
   }
   if (is.null(src)) return(NULL)
   unique_value_options(src)
+}
+
+#' Value options for one column, each with its row count under the other
+#' columns' selections.
+#'
+#' This is what a dropdown shows when it opens. The options are the same as
+#' [column_values()] gives, in the same order, every value of the whole input;
+#' each carries a `count`: the rows that have that value once the OTHER active
+#' columns' selections are applied. A value with no such rows reads 0 and the
+#' widget greys it and sinks it to the end. The column's own selection never
+#' narrows its own list.
+#'
+#' The conditions come from [column_condition_expr()], the builder the block's
+#' expression uses, so the `<NA>` / `<empty>` tokens and the logical include
+#' checkbox narrow exactly as they filter. With the OR operator on a data
+#' frame nothing narrows. On a `dm` only selections on the same table narrow;
+#' the cross-table cascade of `dm::dm_filter()` is not run per open. A lazy
+#' table gets the conditions and the count pushed down as one query.
+#'
+#' @param data The block's input, a data frame or a `dm`.
+#' @param key The qualified column key (see [column_values()]).
+#' @param state The filter state whose other entries narrow the list.
+#' @return A list of options `list(value, label?, count)`, or `NULL` if the key
+#'   does not resolve.
+#' @noRd
+narrowed_column_values <- function(data, key, state = NULL) {
+  loc <- locate_value_column(data, key)
+  if (is.null(loc)) return(NULL)
+  cond <- tryCatch(
+    narrowing_condition(state, loc),
+    error = function(e) NULL
+  )
+  counted <- tryCatch(
+    count_column_values(loc$tbl, loc$name, cond),
+    # A condition the backend cannot run must not cost the user the list:
+    # fall back to the unnarrowed counts.
+    error = function(e) count_column_values(loc$tbl, loc$name, NULL)
+  )
+  opts <- unique_value_options(counted$src)
+  lapply(opts, function(o) {
+    v <- if (is.list(o)) o$value else o
+    n <- if (identical(v, VALUE_FILTER_NA)) {
+      counted$n_na
+    } else if (identical(v, VALUE_FILTER_EMPTY)) {
+      counted$n_empty
+    } else {
+      unname(counted$real[v])
+    }
+    if (length(n) != 1L || is.na(n)) n <- 0
+    out <- if (is.list(o)) o else list(value = o)
+    out$count <- as.integer(n)
+    out
+  })
+}
+
+#' Resolve a qualified key to its table and column.
+#' @return `list(tbl, table, name)` (`table` is `NULL` for a data frame), or
+#'   `NULL`.
+#' @noRd
+locate_value_column <- function(data, key) {
+  if (is.null(key) || !is.character(key) || length(key) != 1L ||
+      !nzchar(key)) {
+    return(NULL)
+  }
+  if (inherits(data, "dm")) {
+    if (!requireNamespace("dm", quietly = TRUE)) return(NULL)
+    parts <- strsplit(key, ".", fixed = TRUE)[[1L]]
+    if (length(parts) < 2L) return(NULL)
+    tbl_nm <- parts[[1L]]
+    cn <- paste(parts[-1L], collapse = ".")
+    tbls <- dm::dm_get_tables(data)
+    if (!tbl_nm %in% names(tbls)) return(NULL)
+    tbl <- tbls[[tbl_nm]]
+  } else if (is.data.frame(data)) {
+    tbl_nm <- NULL
+    cn <- key
+    tbl <- data
+  } else {
+    return(NULL)
+  }
+  if (!cn %in% colnames(tbl)) return(NULL)
+  list(tbl = tbl, table = tbl_nm, name = cn)
+}
+
+#' The other active columns' conditions for one column's list, AND-ed.
+#'
+#' `NULL` when nothing narrows: no other selection, or OR on a data frame.
+#' @noRd
+narrowing_condition <- function(state, loc) {
+  is_dm <- !is.null(loc$table)
+  if (!is_dm && identical(state$operator, "|")) return(NULL)
+  tmpl <- table_head0(loc$tbl)
+  conds <- list()
+  for (entry in state$columns %||% list()) {
+    nm <- entry$name %||% ""
+    if (is_dm && !identical(entry$table %||% "", loc$table)) next
+    if (identical(nm, loc$name)) next
+    if (!nm %in% names(tmpl)) next
+    cond <- column_condition_expr(entry, tmpl)
+    if (!is.null(cond)) conds[[length(conds) + 1L]] <- cond
+  }
+  if (length(conds) == 0L) return(NULL)
+  combine_conds(conds, "&")
+}
+
+#' One column's distinct values and, under `cond`, their row counts.
+#'
+#' Returns `src` (a vector holding every distinct value of the whole column,
+#' for [unique_value_options()]), `real` (row counts under `cond`, named by
+#' `as.character()` of the value), `n_na` and `n_empty`. A lazy table runs a
+#' `count()` per call, with `cond` as a `filter()` before it, so neither query
+#' collects more than one row per value.
+#' @noRd
+count_column_values <- function(tbl, cn, cond = NULL) {
+  sym <- as.name(cn)
+  if (inherits(tbl, "tbl_lazy")) {
+    lazy_count <- function(x) {
+      as.data.frame(dplyr::collect(dplyr::count(x, !!sym, name = "n")))
+    }
+    full <- lazy_count(tbl)
+    hit <- if (is.null(cond)) full else lazy_count(dplyr::filter(tbl, !!cond))
+    return(c(
+      list(src = full[[cn]]),
+      tally_counts(hit[[cn]], as.numeric(hit$n))
+    ))
+  }
+  df <- as.data.frame(tbl)
+  src <- df[[cn]]
+  hit <- if (is.null(cond)) {
+    src
+  } else {
+    # Only the columns the condition reads, so filter() copies no more.
+    used <- unique(c(cn, intersect(all.vars(cond), names(df))))
+    dplyr::filter(df[, used, drop = FALSE], !!cond)[[cn]]
+  }
+  c(list(src = src), tally_counts(hit, rep(1, length(hit))))
+}
+
+#' Sum row counts by value, splitting off missing and empty strings.
+#' @noRd
+tally_counts <- function(values, n) {
+  is_text <- is.character(values) || is.factor(values)
+  miss <- is.na(values)
+  key <- as.character(values)
+  empty <- !miss & is_text & key == ""
+  keep <- !miss & !empty
+  real <- if (any(keep)) {
+    vapply(split(n[keep], key[keep]), sum, numeric(1))
+  } else {
+    stats::setNames(numeric(), character())
+  }
+  list(real = real, n_na = sum(n[miss]), n_empty = sum(n[empty]))
 }
 
 #' Pull one column as an in-memory vector from a (possibly lazy) table.
