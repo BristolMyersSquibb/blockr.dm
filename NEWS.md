@@ -1,5 +1,11 @@
 # blockr.dm 0.0.104
 
+* A value filter's dropdown shows each value's row count under the other
+  columns' picks, and greys the values left with no rows and lists them last
+  (#55). Every value stays in the list, and a
+  picked value with no rows stays picked; the filter itself is unchanged.
+  With OR nothing is greyed. On a dm only picks on the same table count.
+
 * None in a split's Columns list works again: it empties the list, which
   turns amber and says "Pick at least one column". The split keeps its
   columns until one is picked, so a few columns can be picked afresh instead

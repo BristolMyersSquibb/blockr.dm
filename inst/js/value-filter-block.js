@@ -34,8 +34,15 @@
       this.colLabels = {};   // qualKey -> label
       this.colTypes = {};    // qualKey -> coarse type ('logical' or '')
       this.colValues = {};   // qualKey -> options array (loaded lazily on open)
-      this._loadedKeys = new Set();        // qualKeys whose values have arrived
-      this._pendingValueRequests = new Set(); // qualKeys with a request in flight
+      // A column's list depends on the other columns' picks (R counts each
+      // value's rows under them), so a list is loaded FOR a narrowing
+      // signature (_narrowSig). An open whose signature differs from the one
+      // the list was loaded for asks again; the stale list shows meanwhile.
+      this._loadedSig = {};  // qualKey -> signature the values were loaded for
+      this._pendingSig = {}; // qualKey -> signature of the request in flight
+      this._requests = {};   // seq -> { key, sig }
+      this._requestSeq = 0;
+      this._emptyObservers = {}; // qualKey -> MutationObserver on its listbox
       this.tables = [];      // [string] only for dm — ordered table names
       this.currentTable = ''; // dm: which table the Fields picker is scoped to
       this.entries = [];     // [{name, table?, mode, values}] active filters
@@ -49,6 +56,7 @@
       this._tableSelect = null;
       this._modePills = {};
       this._bodySelects = {};
+      this._selectWraps = {}; // qualKey -> element the body select sits in
 
       this._buildDOM();
       this._renderBody();
@@ -343,42 +351,131 @@
       pill.classList.toggle('blockr-popover-toggle-active', mode === 'multi');
     }
 
+    // The first value in the column's natural order (R sends the options in
+    // that order; zero-row values only sink on display), so a single-select
+    // default does not depend on the other columns' picks.
     _firstValueOf(entry) {
       const opts = this.colValues[qualKey(entry.name, entry.table)] || [];
       if (opts.length === 0) return null;
       return optValueOf(opts[0]);
     }
 
-    // Lazy value loading: ask R for one column's values on first dropdown-open.
-    // No-op once loaded or while a request is already in flight.
+    // What a column's list is narrowed by: the other active columns' picks,
+    // on a dm only those of the same table. With OR on a data frame nothing
+    // narrows. Mirrors narrowing_condition() in R.
+    _narrowSig(key) {
+      if (!this.isDm && this.operator === '|') return '|';
+      const own = this.entries.find((e) => qualKey(e.name, e.table) === key);
+      const tbl = own ? own.table : (this.columns.find((c) =>
+        (this.isDm ? qualKey(c.column, c.table) : c.value) === key) || {}).table;
+      const others = this.entries
+        .filter((e) => qualKey(e.name, e.table) !== key)
+        .filter((e) => !this.isDm || e.table === tbl)
+        .map((e) => [e.table || '', e.name, e.mode || 'single',
+                     (Array.isArray(e.values) ? e.values : []).map(String)]);
+      return JSON.stringify(others);
+    }
+
+    // Lazy value loading: ask R for one column's values on dropdown-open.
+    // No-op while the list in hand (or the request in flight) was loaded for
+    // the current picks of the other columns.
     _requestColumnValues(key) {
-      if (this._loadedKeys.has(key)) return;
-      if (this._pendingValueRequests.has(key)) return;
-      this._pendingValueRequests.add(key);
+      const sig = this._narrowSig(key);
+      if (this._loadedSig[key] === sig) return;
+      if (this._pendingSig[key] === sig) return;
+      this._pendingSig[key] = sig;
+      const seq = ++this._requestSeq;
+      this._requests[seq] = { key, sig };
+      // The state goes along: a pick in another column is submitted after a
+      // debounce, so the server's copy can still be the one before it.
       Shiny.setInputValue(
         this.el.id + '_request_values',
-        key,
+        { key: key, seq: seq, state: this._compose() },
         { priority: 'event' }
       );
+    }
+
+    // Live values in their natural order, then the values the other picks
+    // leave no rows for (count 0), as the crossfilter's lists do.
+    _displayOptions(key) {
+      const opts = this.colValues[key] || [];
+      const isEmpty = (o) => typeof o === 'object' && o !== null && o.count === 0;
+      return opts.filter((o) => !isEmpty(o)).concat(opts.filter(isEmpty));
+    }
+
+    // A column's row counts under the other picks, by value.
+    _counts(key) {
+      const out = new Map();
+      (this.colValues[key] || []).forEach((o) => {
+        if (typeof o === 'object' && o !== null && typeof o.count === 'number') {
+          out.set(String(o.value), o.count);
+        }
+      });
+      return out;
+    }
+
+    // Show each value's row count in an open list, and grey the values at
+    // 0. Blockr.Select has no option field for either, so the rows are
+    // marked by their data-value: the count goes in data-bi-count, which the
+    // CSS prints. The listbox element lives for the select's life and only
+    // its rows are rebuilt on a render, so one observer per select re-marks
+    // them after every render.
+    _markEmptyRows(key, sel) {
+      const wrap = sel && this._selectWraps[key];
+      const ctl = wrap && wrap.querySelector('[aria-controls]');
+      const listbox = ctl && document.getElementById(ctl.getAttribute('aria-controls'));
+      if (!listbox) return;
+      const mark = () => {
+        const counts = this._counts(key);
+        listbox.querySelectorAll('.blockr-select__option[data-value]').forEach((row) => {
+          const n = counts.get(row.getAttribute('data-value'));
+          if (n == null) {
+            row.removeAttribute('data-bi-count');
+          } else {
+            row.setAttribute('data-bi-count', n.toLocaleString());
+          }
+          row.classList.toggle('bi-filter-opt-empty', n === 0);
+        });
+      };
+      if (!this._emptyObservers[key] || this._emptyObservers[key].target !== listbox) {
+        if (this._emptyObservers[key]) this._emptyObservers[key].obs.disconnect();
+        const obs = new MutationObserver(mark);
+        obs.observe(listbox, { childList: true });
+        this._emptyObservers[key] = { obs, target: listbox };
+      }
+      mark();
+    }
+
+    _onSelectOpen(key) {
+      this._requestColumnValues(key);
+      this._markEmptyRows(key, this._bodySelects[key]);
     }
 
     // R -> JS: a column's value options arrived. Store them and swap the
     // option list into the matching body select IN PLACE (a re-render would
     // destroy the just-opened dropdown), clearing its loading state.
-    receiveColumnValues(key, opts) {
-      this._pendingValueRequests.delete(key);
+    receiveColumnValues(key, opts, seq) {
+      const req = seq != null ? this._requests[seq] : null;
+      if (seq != null) delete this._requests[seq];
+      // An answer for an older request than the one in flight: drop it.
+      if (req && this._pendingSig[key] != null && this._pendingSig[key] !== req.sig) return;
+      delete this._pendingSig[key];
       this.colValues[key] = opts || [];
-      this._loadedKeys.add(key);
+      this._loadedSig[key] = req ? req.sig : this._narrowSig(key);
       const sel = this._bodySelects[key];
       if (sel) {
-        if (sel.updateOptions) sel.updateOptions(this.colValues[key]);
+        if (sel.updateOptions) sel.updateOptions(this._displayOptions(key));
         if (sel.setLoading) sel.setLoading(false);
+        this._markEmptyRows(key, sel);
       }
     }
 
     _renderBody() {
       Object.values(this._bodySelects).forEach((s) => s && s.destroy && s.destroy());
       this._bodySelects = {};
+      this._selectWraps = {};
+      Object.values(this._emptyObservers).forEach((o) => o.obs.disconnect());
+      this._emptyObservers = {};
       this.bodyEl.innerHTML = '';
 
       if (this.entries.length === 0) {
@@ -458,21 +555,22 @@
         row.appendChild(wrap);
 
         const mode = entry.mode || 'single';
-        const opts = this.colValues[qualKey(entry.name, entry.table)] || [];
+        const key = qualKey(entry.name, entry.table);
+        const opts = this._displayOptions(key);
         const sel = Array.isArray(entry.values) ? entry.values : [];
 
-        const key = qualKey(entry.name, entry.table);
         // Values load lazily on first dropdown-open. Saved selections still
         // render (single-select falls back to the value text; multi-select
         // renders chips from `selected`) so chips show before the list lands.
-        const loading = !this._loadedKeys.has(key);
+        // A list loaded for other picks shows until the fresh one lands.
+        const loading = !(key in this.colValues);
         if (mode === 'single') {
           this._bodySelects[key] = Blockr.Select.single(wrap, {
             options: opts,
             selected: sel[0] != null ? sel[0] : null,
             placeholder: 'Select value…',
             loading: loading,
-            onOpen: () => this._requestColumnValues(key),
+            onOpen: () => this._onSelectOpen(key),
             onChange: (v) => {
               const cur = this.entries[idx];
               if (v == null || v === '') {
@@ -492,7 +590,7 @@
             placeholder: 'Select values…',
             reorderable: false,
             loading: loading,
-            onOpen: () => this._requestColumnValues(key),
+            onOpen: () => this._onSelectOpen(key),
             // The entry itself, not its index: a select destroyed open by a
             // redraw reports late, when the entries may already be new.
             onChange: (vals) => {
@@ -502,6 +600,7 @@
           });
         }
 
+        this._selectWraps[key] = wrap;
         this.bodyEl.appendChild(item);
       });
     }
@@ -576,8 +675,9 @@
       // the next dropdown-open. The startup payload carries column metadata
       // only (no value lists); that is what keeps startup cheap on a dm.
       this.colValues = {};
-      this._loadedKeys.clear();
-      this._pendingValueRequests.clear();
+      this._loadedSig = {};
+      this._pendingSig = {};
+      this._requests = {};
 
       this.colLabels = {};
       this.colTypes = {};
@@ -704,7 +804,7 @@
   Shiny.addCustomMessageHandler('bi-filter-column-values', (msg) => {
     const el = document.getElementById(msg.id);
     if (el && el._block) {
-      el._block.receiveColumnValues(msg.key, msg.values);
+      el._block.receiveColumnValues(msg.key, msg.values, msg.seq);
     }
   });
 
