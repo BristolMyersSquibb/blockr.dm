@@ -1,5 +1,11 @@
 # blockr.dm 0.0.104
 
+* A value filter's multi-select with nothing picked reads "All" instead of
+  "Select values…": an empty pick adds no condition, so every value of the
+  column passes. Together with blockr.ui's ruled-out options (values with no
+  rows under the other picks are not counted), the list head counts only
+  the values the other picks leave.
+
 * A value filter's dropdown shows each value's row count under the other
   columns' picks, and greys the values left with no rows and lists them last
   (#55). Every value stays in the list, and a

@@ -587,7 +587,9 @@
           this._bodySelects[key] = Blockr.Select.multi(wrap, {
             options: opts,
             selected: sel.slice(),
-            placeholder: 'Select values…',
+            // Nothing picked adds no condition: every value passes. Say so,
+            // rather than "Select values…", which reads as none selected.
+            placeholder: 'All',
             reorderable: false,
             loading: loading,
             onOpen: () => this._onSelectOpen(key),

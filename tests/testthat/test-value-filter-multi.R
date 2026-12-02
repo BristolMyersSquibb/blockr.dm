@@ -90,7 +90,8 @@ test_that("value filter: picks, a burst and None survive the round trip", {
   app$run_js("window.__bulk('None').click(); window.__ctl().click();")
   Sys.sleep(2)
   expect_equal(result(), "150 setosa,versicolor,virginica")
-  expect_equal(face(), "Select values…")
+  # Nothing picked reads "All": the column adds no condition.
+  expect_equal(face(), "All")
 
   # All, closed.
   open_list()
