@@ -930,15 +930,16 @@
 
       const labels = {};
       for (const f of this.featured) labels[f.dim] = f.label || '';
-      // "(none)", last, ungroups the board: the same sentinel as the
-      // subgroup's. Offered only when the gear's switch is on. A block that
-      // stamps the group (blockr.pharma's population filter) then writes the
-      // stamped column as NA in every row, which the exhibits read as no
-      // split, so the column they bind by name stays.
+      // "(none)", first as in the subgroup's select and the chart pickers,
+      // ungroups the board: the same sentinel as the subgroup's. Offered
+      // only when the gear's switch is on. A block that stamps the group
+      // (blockr.pharma's population filter) then writes the stamped column
+      // as NA in every row, which the exhibits read as no split, so the
+      // column they bind by name stays.
       const NONE = '(none)';
-      const options = this.pinnable.map(
-        dim => ({ value: dim, label: labels[dim] || '' }))
-        .concat(this.groupNone ? [{ value: NONE, label: '' }] : []);
+      const options = (this.groupNone ? [{ value: NONE, label: '' }] : [])
+        .concat(this.pinnable.map(
+          dim => ({ value: dim, label: labels[dim] || '' })));
       const selected = this.pinned || (this.groupNone ? NONE : '');
 
       if (this._groupSelect) {

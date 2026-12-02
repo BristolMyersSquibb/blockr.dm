@@ -13,7 +13,8 @@
 
 * The crossfilter's gear has a "Group by offers (none)" switch, the new
   `group_none` argument, off by default. On, the `Group by` select lists
-  "(none)" last, which unpins the group.
+  "(none)" first, as the subgroup's select does. Picking it unpins the
+  group.
 
 # blockr.dm 0.0.103
 
