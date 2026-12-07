@@ -62,6 +62,13 @@ VALUE_FILTER_EMPTY <- "<empty>"  # nolint: object_name_linter.
 #'   single-select value of "FALSE" still evaluate as `!(col %in% TRUE)`.)
 #'   Old-style state (`list(columns=character, modes=list, values=list)`)
 #'   is migrated to the current shape.
+#' @param narrow_choices If `TRUE`, each dropdown lists only the values that
+#'   still have rows under the block's other picks, as a cascading filter does
+#'   (pick a parameter, and the visit list holds only that parameter's visits).
+#'   A value already picked in that column always stays listed, so nothing
+#'   selected disappears. Only the lists change: the filter expression is the
+#'   same. `FALSE` (the default) lists every value of the input, those the
+#'   other picks rule out greyed and last.
 #' @param ... Additional arguments forwarded to [blockr.core::new_transform_block()].
 #'
 #' @examples
@@ -88,10 +95,15 @@ VALUE_FILTER_EMPTY <- "<empty>"  # nolint: object_name_linter.
 #' @export
 new_value_filter_block <- function(
   state = list(columns = list()),
+  narrow_choices = FALSE,
   ...
 ) {
   blockr.core::new_transform_block(
-    value_filter_server(migrate_value_filter_state(state), drill = FALSE),
+    value_filter_server(
+      migrate_value_filter_state(state),
+      drill = FALSE,
+      narrow_choices = isTRUE(narrow_choices)
+    ),
     value_filter_ui(drill = FALSE),
     dat_valid = value_filter_dat_valid,
     class = "value_filter_block",
@@ -134,12 +146,16 @@ value_filter_dat_valid <- function(data) {
 #' @param state The migrated filter state.
 #' @param drill Resolve an incoming claim's dm table, and report one that
 #'   cannot be placed. `TRUE` only for [new_drill_filter_block()].
+#' @param narrow_choices List only the values the other picks leave (see
+#'   [new_value_filter_block()]). The drill filter has no such setting.
 #' @noRd
-value_filter_server <- function(state, drill = FALSE) {
+value_filter_server <- function(state, drill = FALSE, narrow_choices = FALSE) {
   function(id, data) {
     shiny::moduleServer(id, function(input, output, session) {
       ns <- session$ns
       r_state <- shiny::reactiveVal(state)
+      # A reactiveVal, as every state entry of an externally controlled block.
+      r_narrow_choices <- shiny::reactiveVal(isTRUE(narrow_choices))
 
       self_write <- new.env(parent = emptyenv())
       self_write$active <- FALSE
@@ -254,7 +270,10 @@ value_filter_server <- function(state, drill = FALSE) {
           key <- req_in
           st <- shiny::isolate(r_state())
         }
-        opts <- narrowed_column_values(shiny::isolate(data()), key, st)
+        opts <- narrowed_column_values(
+          shiny::isolate(data()), key, st,
+          drop_ruled_out = isTRUE(r_narrow_choices())
+        )
         if (is.null(opts)) return()
         session$sendCustomMessage(
           "bi-filter-column-values",
@@ -392,7 +411,13 @@ value_filter_server <- function(state, drill = FALSE) {
             value_filter_clause(st$columns, op)
           )
         }),
-        state = list(state = r_state)
+        state = if (isTRUE(drill)) {
+          list(state = r_state)
+        } else {
+          # Config as state, as the crossfilter does: a saved board is rebuilt
+          # from its constructor plus its state.
+          list(state = r_state, narrow_choices = r_narrow_choices)
+        }
       )
     })
   }
@@ -607,10 +632,13 @@ column_values <- function(data, key) {
 #' @param data The block's input, a data frame or a `dm`.
 #' @param key The qualified column key (see [column_values()]).
 #' @param state The filter state whose other entries narrow the list.
+#' @param drop_ruled_out Leave out the values with no rows (count 0), except
+#'   those already picked in this column, instead of listing them greyed.
 #' @return A list of options `list(value, label?, count)`, or `NULL` if the key
 #'   does not resolve.
 #' @noRd
-narrowed_column_values <- function(data, key, state = NULL) {
+narrowed_column_values <- function(data, key, state = NULL,
+                                   drop_ruled_out = FALSE) {
   loc <- locate_value_column(data, key)
   if (is.null(loc)) return(NULL)
   cond <- tryCatch(
@@ -624,7 +652,7 @@ narrowed_column_values <- function(data, key, state = NULL) {
     error = function(e) count_column_values(loc$tbl, loc$name, NULL)
   )
   opts <- unique_value_options(counted$src)
-  lapply(opts, function(o) {
+  opts <- lapply(opts, function(o) {
     v <- if (is.list(o)) o$value else o
     n <- if (identical(v, VALUE_FILTER_NA)) {
       counted$n_na
@@ -638,6 +666,26 @@ narrowed_column_values <- function(data, key, state = NULL) {
     out$count <- as.integer(n)
     out
   })
+  if (isTRUE(drop_ruled_out)) {
+    picked <- picked_values(state, loc)
+    keep <- vapply(opts, function(o) {
+      o$count > 0L || o$value %in% picked
+    }, logical(1))
+    opts <- opts[keep]
+  }
+  opts
+}
+
+#' The values already picked in the column `loc` points at.
+#' @noRd
+picked_values <- function(state, loc) {
+  is_dm <- !is.null(loc$table)
+  for (entry in state$columns %||% list()) {
+    if (!identical(entry$name %||% "", loc$name)) next
+    if (is_dm && !identical(entry$table %||% "", loc$table)) next
+    return(as.character(unlist(entry$values %||% character())))
+  }
+  character()
 }
 
 #' Resolve a qualified key to its table and column.

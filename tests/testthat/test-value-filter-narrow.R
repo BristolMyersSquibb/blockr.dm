@@ -210,3 +210,87 @@ test_that("a value request leaves the block's expression untouched", {
     args = list(data = shiny::reactive(narrow_df()))
   )
 })
+
+# narrow_choices --------------------------------------------------------------
+
+test_that("dropping ruled-out values keeps only those with rows", {
+  st <- list(columns = list(entry("sex", "F")), operator = "&")
+  opts <- narrowed_column_values(narrow_df(), "arm", st, drop_ruled_out = TRUE)
+  expect_equal(counts_of(opts), c(A = 1L, B = 1L))
+  # Off, the same request lists every value, the ruled-out one at 0.
+  opts <- narrowed_column_values(narrow_df(), "arm", st)
+  expect_equal(counts_of(opts), c(A = 1L, B = 1L, C = 0L))
+})
+
+test_that("a picked value stays listed even when ruled out", {
+  st <- list(
+    columns = list(entry("sex", "F"), entry("arm", c("A", "C"))),
+    operator = "&"
+  )
+  opts <- narrowed_column_values(narrow_df(), "arm", st, drop_ruled_out = TRUE)
+  expect_equal(counts_of(opts), c(A = 1L, B = 1L, C = 0L))
+})
+
+test_that("dropping applies to the NA and empty tokens too", {
+  st <- list(columns = list(entry("arm", "A")), operator = "&")
+  opts <- narrowed_column_values(narrow_df(), "sex", st, drop_ruled_out = TRUE)
+  expect_equal(counts_of(opts), c(F = 1L, M = 1L))
+})
+
+test_that("with no other pick, nothing is dropped", {
+  opts <- narrowed_column_values(
+    narrow_df(), "sex", list(columns = list()), drop_ruled_out = TRUE
+  )
+  expect_equal(
+    counts_of(opts),
+    c(F = 2L, M = 1L, "<empty>" = 1L, "<NA>" = 1L)
+  )
+})
+
+test_that("on a dm, only the same table's picks drop values", {
+  skip_if_not_installed("dm")
+  st <- list(columns = list(
+    entry("region", "N", table = "policies"),
+    entry("status", "lapsed", table = "policies")
+  ))
+  opts <- narrowed_column_values(
+    narrow_dm(), "policies.status", st, drop_ruled_out = TRUE
+  )
+  # "lapsed" has no row in region N but is picked, so it stays.
+  expect_equal(counts_of(opts), c(active = 1L, lapsed = 0L))
+})
+
+test_that("narrow_choices lists only the values left, and is saved", {
+  state <- list(columns = list(entry("sex", "F")), operator = "&")
+  shiny::testServer(
+    value_filter_server(state, narrow_choices = TRUE),
+    {
+      sent <- NULL
+      root <- session$rootScope()
+      root$sendCustomMessage <- function(type, message) {
+        if (identical(type, "bi-filter-column-values")) sent <<- message
+      }
+      session$flushReact()
+      before <- session$returned$expr()
+      session$setInputs(filter_input_request_values = "arm")
+      expect_equal(counts_of(sent$values), c(A = 1L, B = 1L))
+      expect_identical(session$returned$expr(), before)
+      expect_true(session$returned$state$narrow_choices())
+    },
+    args = list(data = shiny::reactive(narrow_df()))
+  )
+})
+
+test_that("the setting survives serialization and is off by default", {
+  blk <- new_value_filter_block(narrow_choices = TRUE)
+  expect_true(blockr.core::blockr_ser(blk)$payload$narrow_choices)
+  restored <- blockr.core::blockr_deser(blockr.core::blockr_ser(blk))
+  expect_true(blockr.core::blockr_ser(restored)$payload$narrow_choices)
+  expect_false(
+    blockr.core::blockr_ser(new_value_filter_block())$payload$narrow_choices
+  )
+  # The drill filter has no such setting.
+  expect_null(
+    blockr.core::blockr_ser(new_drill_filter_block())$payload$narrow_choices
+  )
+})

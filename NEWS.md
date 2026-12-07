@@ -1,5 +1,12 @@
 # blockr.dm 0.0.104
 
+* `new_value_filter_block()` gains `narrow_choices`, off by default. On, each
+  dropdown lists only the values that still have rows under the other
+  columns' picks, as a cascading filter does: pick a parameter and the visit
+  list holds only that parameter's visits. A picked value always stays
+  listed. Only the lists change; the filter itself is the same. The list is
+  built in R, so the widget's JavaScript is unchanged.
+
 * A value filter's dropdown shows each value's row count under the other
   columns' picks, and greys the values left with no rows and lists them last
   (#55). Every value stays in the list, and a

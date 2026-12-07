@@ -4,7 +4,11 @@
 \alias{new_value_filter_block}
 \title{Value filter block}
 \usage{
-new_value_filter_block(state = list(columns = list()), ...)
+new_value_filter_block(
+  state = list(columns = list()),
+  narrow_choices = FALSE,
+  ...
+)
 }
 \arguments{
 \item{state}{List with \code{columns} — a list of column-object entries — and
@@ -25,6 +29,14 @@ blockr.dplyr filter block. (Legacy saved states with a logical
 single-select value of "FALSE" still evaluate as \code{!(col \%in\% TRUE)}.)
 Old-style state (\code{list(columns=character, modes=list, values=list)})
 is migrated to the current shape.}
+
+\item{narrow_choices}{If \code{TRUE}, each dropdown lists only the values that
+still have rows under the block's other picks, as a cascading filter does
+(pick a parameter, and the visit list holds only that parameter's visits).
+A value already picked in that column always stays listed, so nothing
+selected disappears. Only the lists change: the filter expression is the
+same. \code{FALSE} (the default) lists every value of the input, those the
+other picks rule out greyed and last.}
 
 \item{...}{Additional arguments forwarded to \code{\link[blockr.core:new_transform_block]{blockr.core::new_transform_block()}}.}
 }
