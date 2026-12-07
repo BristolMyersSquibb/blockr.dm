@@ -69,6 +69,11 @@ VALUE_FILTER_EMPTY <- "<empty>"  # nolint: object_name_linter.
 #'   selected disappears. Only the lists change: the filter expression is the
 #'   same. `FALSE` (the default) lists every value of the input, those the
 #'   other picks rule out greyed and last.
+#' @param count_distinct `NULL` (the default) or a column name. The number
+#'   next to each value counts the rows it would keep. With a column, it
+#'   counts that column's distinct values in those rows instead, e.g.
+#'   `"USUBJID"` for the number of subjects rather than of records. On a `dm`
+#'   it applies to the tables that have the column; the others count rows.
 #' @param ... Additional arguments forwarded to [blockr.core::new_transform_block()].
 #'
 #' @examples
@@ -96,20 +101,24 @@ VALUE_FILTER_EMPTY <- "<empty>"  # nolint: object_name_linter.
 new_value_filter_block <- function(
   state = list(columns = list()),
   narrow_choices = FALSE,
+  count_distinct = NULL,
   ...
 ) {
   blockr.core::new_transform_block(
     value_filter_server(
       migrate_value_filter_state(state),
       drill = FALSE,
-      narrow_choices = isTRUE(narrow_choices)
+      narrow_choices = isTRUE(narrow_choices),
+      count_distinct = count_distinct_arg(count_distinct)
     ),
     value_filter_ui(drill = FALSE),
     dat_valid = value_filter_dat_valid,
     class = "value_filter_block",
     expr_type = "bquoted",
     external_ctrl = TRUE,
-    allow_empty_state = "state",
+    # `count_distinct` is NULL unless set: an empty value, not a block that
+    # is still waiting for its input.
+    allow_empty_state = c("state", "count_distinct"),
     ...
   )
 }
@@ -148,14 +157,18 @@ value_filter_dat_valid <- function(data) {
 #'   cannot be placed. `TRUE` only for [new_drill_filter_block()].
 #' @param narrow_choices List only the values the other picks leave (see
 #'   [new_value_filter_block()]). The drill filter has no such setting.
+#' @param count_distinct Count this column's distinct values per option
+#'   instead of rows (see [new_value_filter_block()]).
 #' @noRd
-value_filter_server <- function(state, drill = FALSE, narrow_choices = FALSE) {
+value_filter_server <- function(state, drill = FALSE, narrow_choices = FALSE,
+                                count_distinct = NULL) {
   function(id, data) {
     shiny::moduleServer(id, function(input, output, session) {
       ns <- session$ns
       r_state <- shiny::reactiveVal(state)
       # A reactiveVal, as every state entry of an externally controlled block.
       r_narrow_choices <- shiny::reactiveVal(isTRUE(narrow_choices))
+      r_count_distinct <- shiny::reactiveVal(count_distinct_arg(count_distinct))
 
       self_write <- new.env(parent = emptyenv())
       self_write$active <- FALSE
@@ -272,7 +285,8 @@ value_filter_server <- function(state, drill = FALSE, narrow_choices = FALSE) {
         }
         opts <- narrowed_column_values(
           shiny::isolate(data()), key, st,
-          drop_ruled_out = isTRUE(r_narrow_choices())
+          drop_ruled_out = isTRUE(r_narrow_choices()),
+          count_distinct = r_count_distinct()
         )
         if (is.null(opts)) return()
         session$sendCustomMessage(
@@ -416,7 +430,11 @@ value_filter_server <- function(state, drill = FALSE, narrow_choices = FALSE) {
         } else {
           # Config as state, as the crossfilter does: a saved board is rebuilt
           # from its constructor plus its state.
-          list(state = r_state, narrow_choices = r_narrow_choices)
+          list(
+            state = r_state,
+            narrow_choices = r_narrow_choices,
+            count_distinct = r_count_distinct
+          )
         }
       )
     })
@@ -634,11 +652,15 @@ column_values <- function(data, key) {
 #' @param state The filter state whose other entries narrow the list.
 #' @param drop_ruled_out Leave out the values with no rows (count 0), except
 #'   those already picked in this column, instead of listing them greyed.
+#' @param count_distinct Count this column's distinct values per option
+#'   instead of rows; ignored when the table lacks it or it is the column
+#'   listed.
 #' @return A list of options `list(value, label?, count)`, or `NULL` if the key
 #'   does not resolve.
 #' @noRd
 narrowed_column_values <- function(data, key, state = NULL,
-                                   drop_ruled_out = FALSE) {
+                                   drop_ruled_out = FALSE,
+                                   count_distinct = NULL) {
   loc <- locate_value_column(data, key)
   if (is.null(loc)) return(NULL)
   cond <- tryCatch(
@@ -646,10 +668,12 @@ narrowed_column_values <- function(data, key, state = NULL,
     error = function(e) NULL
   )
   counted <- tryCatch(
-    count_column_values(loc$tbl, loc$name, cond),
+    count_column_values(loc$tbl, loc$name, cond, distinct = count_distinct),
     # A condition the backend cannot run must not cost the user the list:
     # fall back to the unnarrowed counts.
-    error = function(e) count_column_values(loc$tbl, loc$name, NULL)
+    error = function(e) {
+      count_column_values(loc$tbl, loc$name, NULL, distinct = count_distinct)
+    }
   )
   opts <- unique_value_options(counted$src)
   opts <- lapply(opts, function(o) {
@@ -746,10 +770,20 @@ narrowing_condition <- function(state, loc) {
 #' `count()` per call, with `cond` as a `filter()` before it, so neither query
 #' collects more than one row per value.
 #' @noRd
-count_column_values <- function(tbl, cn, cond = NULL) {
+count_column_values <- function(tbl, cn, cond = NULL, distinct = NULL) {
   sym <- as.name(cn)
+  # A distinct count needs the column, and counting a column by itself is 1.
+  if (!is.null(distinct) &&
+      (identical(distinct, cn) || !distinct %in% colnames(tbl))) {
+    distinct <- NULL
+  }
   if (inherits(tbl, "tbl_lazy")) {
     lazy_count <- function(x) {
+      if (!is.null(distinct)) {
+        # One row per value and id that has an id: the count is the ids.
+        x <- dplyr::filter(x, !is.na(!!as.name(distinct)))
+        x <- dplyr::distinct(dplyr::select(x, dplyr::all_of(c(cn, distinct))))
+      }
       as.data.frame(dplyr::collect(dplyr::count(x, !!sym, name = "n")))
     }
     full <- lazy_count(tbl)
@@ -761,13 +795,20 @@ count_column_values <- function(tbl, cn, cond = NULL) {
   }
   df <- as.data.frame(tbl)
   src <- df[[cn]]
-  hit <- if (is.null(cond)) {
-    src
-  } else {
-    # Only the columns the condition reads, so filter() copies no more.
-    used <- unique(c(cn, intersect(all.vars(cond), names(df))))
-    dplyr::filter(df[, used, drop = FALSE], !!cond)[[cn]]
+  # Only the columns the condition and the count read, so filter() copies no
+  # more.
+  used <- unique(c(cn, distinct, if (!is.null(cond)) {
+    intersect(all.vars(cond), names(df))
+  }))
+  rows <- df[, used, drop = FALSE]
+  if (!is.null(cond)) rows <- dplyr::filter(rows, !!cond)
+  if (!is.null(distinct)) {
+    # One row per value and id that has an id: the count is the ids.
+    rows <- rows[!is.na(rows[[distinct]]), , drop = FALSE]
+    rows <- rows[!duplicated(rows[, c(cn, distinct), drop = FALSE]), ,
+                 drop = FALSE]
   }
+  hit <- rows[[cn]]
   c(list(src = src), tally_counts(hit, rep(1, length(hit))))
 }
 
@@ -1283,3 +1324,11 @@ value_filter_block_dep <- memoise0(function() {
     )
   )
 })
+
+#' Normalize `count_distinct`: one non-empty column name, or `NULL`.
+#' @noRd
+count_distinct_arg <- function(x) {
+  if (is.null(x) || !length(x)) return(NULL)
+  x <- as.character(x)[[1L]]
+  if (is.na(x) || !nzchar(x)) NULL else x
+}

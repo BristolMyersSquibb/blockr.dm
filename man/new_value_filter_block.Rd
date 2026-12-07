@@ -7,6 +7,7 @@
 new_value_filter_block(
   state = list(columns = list()),
   narrow_choices = FALSE,
+  count_distinct = NULL,
   ...
 )
 }
@@ -37,6 +38,12 @@ A value already picked in that column always stays listed, so nothing
 selected disappears. Only the lists change: the filter expression is the
 same. \code{FALSE} (the default) lists every value of the input, those the
 other picks rule out greyed and last.}
+
+\item{count_distinct}{\code{NULL} (the default) or a column name. The number
+next to each value counts the rows it would keep. With a column, it
+counts that column's distinct values in those rows instead, e.g.
+\code{"USUBJID"} for the number of subjects rather than of records. On a \code{dm}
+it applies to the tables that have the column; the others count rows.}
 
 \item{...}{Additional arguments forwarded to \code{\link[blockr.core:new_transform_block]{blockr.core::new_transform_block()}}.}
 }

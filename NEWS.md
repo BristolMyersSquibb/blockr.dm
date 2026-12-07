@@ -7,6 +7,12 @@
   listed. Only the lists change; the filter itself is the same. The list is
   built in R, so the widget's JavaScript is unchanged.
 
+* `new_value_filter_block()` gains `count_distinct`, `NULL` by default. The
+  number next to each value counts the rows it would keep; with a column
+  name, e.g. `"USUBJID"`, it counts that column's distinct values instead,
+  so a dropdown reads in subjects rather than records. On a dm it applies to
+  the tables that have the column. Built in R as well.
+
 * A value filter's dropdown shows each value's row count under the other
   columns' picks, and greys the values left with no rows and lists them last
   (#55). Every value stays in the list, and a

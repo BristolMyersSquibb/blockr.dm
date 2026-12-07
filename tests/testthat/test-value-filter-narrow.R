@@ -294,3 +294,105 @@ test_that("the setting survives serialization and is off by default", {
     blockr.core::blockr_ser(new_drill_filter_block())$payload$narrow_choices
   )
 })
+
+# count_distinct --------------------------------------------------------------
+
+visits_df <- function() {
+  data.frame(
+    id = c("S1", "S1", "S2", "S2", "S3", "S3", NA),
+    param = c("ALB", "ALB", "ALB", "ANC", "ALB", "ALB", "ALB"),
+    type = c("Sched", "Sched", "Sched", "Sched", "Unsched", "Unsched", "Sched"),
+    stringsAsFactors = FALSE
+  )
+}
+
+test_that("count_distinct counts ids, not rows", {
+  st <- list(columns = list(entry("param", "ALB")), operator = "&")
+  rows <- narrowed_column_values(visits_df(), "type", st)
+  expect_equal(counts_of(rows), c(Sched = 4L, Unsched = 2L))
+  ids <- narrowed_column_values(visits_df(), "type", st, count_distinct = "id")
+  # S1 twice and S2 once are two subjects; the row without an id counts none.
+  expect_equal(counts_of(ids), c(Sched = 2L, Unsched = 1L))
+})
+
+test_that("count_distinct and dropping work together", {
+  st <- list(columns = list(entry("param", "ANC")), operator = "&")
+  opts <- narrowed_column_values(
+    visits_df(), "type", st, drop_ruled_out = TRUE, count_distinct = "id"
+  )
+  expect_equal(counts_of(opts), c(Sched = 1L))
+})
+
+test_that("count_distinct counts the NA and empty tokens by id too", {
+  df <- data.frame(
+    id = c("S1", "S1", "S2", "S3"),
+    sex = c(NA, NA, "", ""),
+    stringsAsFactors = FALSE
+  )
+  opts <- narrowed_column_values(df, "sex", list(columns = list()),
+                                 count_distinct = "id")
+  expect_equal(counts_of(opts), c("<empty>" = 2L, "<NA>" = 1L))
+})
+
+test_that("count_distinct falls back to rows without the column", {
+  st <- list(columns = list(entry("sex", "F")), operator = "&")
+  opts <- narrowed_column_values(narrow_df(), "arm", st, count_distinct = "id")
+  expect_equal(counts_of(opts), c(A = 1L, B = 1L, C = 0L))
+  # The id column itself counts rows: each id is one subject anyway.
+  opts <- narrowed_column_values(visits_df(), "id", list(columns = list()),
+                                 count_distinct = "id")
+  expect_equal(counts_of(opts), c(S1 = 2L, S2 = 2L, S3 = 2L, "<NA>" = 1L))
+})
+
+test_that("count_distinct on a dm counts tables that have the column", {
+  skip_if_not_installed("dm")
+  st <- list(columns = list(entry("claim_year", "2024", table = "claims")))
+  opts <- narrowed_column_values(narrow_dm(), "claims.claim_year", list(),
+                                 count_distinct = "policy_id")
+  expect_equal(counts_of(opts), c("2023" = 1L, "2024" = 2L, "2025" = 1L))
+  # policies has policy_id as its key: one row per id, so the same as rows.
+  opts <- narrowed_column_values(narrow_dm(), "policies.status", list(),
+                                 count_distinct = "policy_id")
+  expect_equal(counts_of(opts), c(active = 2L, lapsed = 1L))
+})
+
+test_that("count_distinct on a lazy table is pushed down", {
+  skip_if_not_installed("dm")
+  skip_if_not_installed("RSQLite")
+  skip_if_not_installed("dbplyr")
+  con <- DBI::dbConnect(RSQLite::SQLite(), ":memory:")
+  on.exit(DBI::dbDisconnect(con), add = TRUE)
+  DBI::dbWriteTable(con, "lb", visits_df())
+  dm_obj <- dm::as_dm(list(lb = dplyr::tbl(con, "lb")))
+  st <- list(columns = list(entry("param", "ALB", table = "lb")))
+  opts <- narrowed_column_values(dm_obj, "lb.type", st, count_distinct = "id")
+  expect_equal(counts_of(opts), c(Sched = 2L, Unsched = 1L))
+})
+
+test_that("count_distinct is saved, and NULL by default", {
+  blk <- new_value_filter_block(count_distinct = "USUBJID")
+  expect_identical(blockr.core::blockr_ser(blk)$payload$count_distinct, "USUBJID")
+  restored <- blockr.core::blockr_deser(blockr.core::blockr_ser(blk))
+  expect_identical(
+    blockr.core::blockr_ser(restored)$payload$count_distinct, "USUBJID"
+  )
+  expect_null(blockr.core::blockr_ser(new_value_filter_block())$payload$count_distinct)
+  shiny::testServer(
+    value_filter_server(
+      list(columns = list(entry("param", "ALB")), operator = "&"),
+      count_distinct = "id"
+    ),
+    {
+      sent <- NULL
+      root <- session$rootScope()
+      root$sendCustomMessage <- function(type, message) {
+        if (identical(type, "bi-filter-column-values")) sent <<- message
+      }
+      session$flushReact()
+      session$setInputs(filter_input_request_values = "type")
+      expect_equal(counts_of(sent$values), c(Sched = 2L, Unsched = 1L))
+      expect_identical(session$returned$state$count_distinct(), "id")
+    },
+    args = list(data = shiny::reactive(visits_df()))
+  )
+})
