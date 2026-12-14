@@ -40,12 +40,28 @@ function valueOptions(answer) {
   });
 }
 
+/** A filter entry as R writes it, every vector an array. @param {any} e */
+export function entryOf(e) {
+  /** @type {Record<string, any>} */
+  const out = {
+    name: String(one(e.name) ?? ""),
+    mode: String(one(e.mode) ?? "single"),
+    values: (Array.isArray(e.values) ? e.values : e.values == null ? [] : [e.values]).map(String),
+  };
+  const table = one(e.table);
+  if (typeof table === "string" && table) out.table = table;
+  const type = one(e.type);
+  if (typeof type === "string" && type) out.type = type;
+  return out;
+}
+
 /**
  * @param {import("@blockr/core").BlockHost<any>} host
  * @param {HTMLElement} el
+ * @param {{ resolve?: (state: any) => Promise<any[] | null> }} [opts]
  * @returns {{ root: HTMLElement, release: () => void }}
  */
-export function mountFilter(host, el) {
+export function mountFilter(host, el, { resolve } = {}) {
   const root = document.createElement("div");
   root.className = "bi-filter-container";
   el.replaceChildren(root);
@@ -65,9 +81,28 @@ export function mountFilter(host, el) {
   };
   fb.loadValues = ask;
 
-  const binding = bind(host, "state", (value) => {
-    fb.setState(value && typeof value === "object" ? value : { columns: [] });
-  });
+  // A drill claim names no table. The drill filter passes `resolve`, which
+  // asks R for the tables the claims resolve to, so that the widget shows them
+  // as R filters by them.
+  /** @param {any} value */
+  let shown = 0;
+  const show = async (value) => {
+    const turn = ++shown;
+    const state = value && typeof value === "object" ? value : { columns: [] };
+    const cols = Array.isArray(state.columns) ? state.columns : [];
+    if (resolve && cols.some((/** @type {any} */ e) => !e?.table)) {
+      try {
+        const resolved = await resolve(state);
+        if (turn !== shown) return;
+        if (resolved) {
+          fb.setState(Object.assign({}, state, { columns: resolved }));
+          return;
+        }
+      } catch (_) { /* shown unresolved below */ }
+    }
+    fb.setState(state);
+  };
+  const binding = bind(host, "state", (value) => { void show(value); });
   fb.onSubmit = (/** @type {any} */ state) => {
     void binding.commit(state);
   };

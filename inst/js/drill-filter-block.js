@@ -5,7 +5,7 @@
  * request `unresolved`.
  */
 import { follow } from "@blockr/core/binding";
-import { mountFilter } from "./value-filter-mount.js";
+import { entryOf, mountFilter } from "./value-filter-mount.js";
 
 export const api = 1;
 
@@ -19,7 +19,12 @@ export default {
     note.style.display = "none";
     wrap.append(body, note);
     el.replaceChildren(wrap);
-    const filter = mountFilter(host, body);
+    const filter = mountFilter(host, body, {
+      async resolve(state) {
+        const answer = await host.request("resolved", { state }, { notifier: () => {} });
+        return Array.isArray(answer) ? answer.map(entryOf) : null;
+      },
+    });
     const unresolved = follow(host, "unresolved", {
       reads: () => host.state().state ?? null,
       answer(answer) {

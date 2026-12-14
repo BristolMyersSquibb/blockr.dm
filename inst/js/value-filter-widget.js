@@ -321,7 +321,7 @@ export class FilterBlock {
       const label = document.createElement('label');
       label.className = 'blockr-popover-label';
       const display = this.isDm
-        ? entry.table + '.' + entry.name
+        ? (entry.table ? entry.table + '.' + entry.name : entry.name)
         : entry.name;
       label.textContent = this.colLabels[qualKey(entry.name, entry.table)] || display;
       row.appendChild(label);
@@ -508,7 +508,7 @@ export class FilterBlock {
         const item = document.createElement('div');
         item.className = 'bi-filter-item bi-filter-item-bool';
         const cb = Blockr.checkbox(
-          this.isDm ? entry.table + '.' + entry.name : entry.name,
+          this.isDm ? (entry.table ? entry.table + '.' + entry.name : entry.name) : entry.name,
           String((entry.values || [])[0]) === 'TRUE',
           (checked) => {
             this.entries[idx].values = checked ? ['TRUE'] : [];
@@ -537,7 +537,7 @@ export class FilterBlock {
       const label = document.createElement('label');
       label.className = 'blockr-label bi-filter-label';
       const display = this.isDm
-        ? entry.table + '.' + entry.name
+        ? (entry.table ? entry.table + '.' + entry.name : entry.name)
         : entry.name;
       label.appendChild(document.createTextNode(display));
       const sub = this.colLabels[qualKey(entry.name, entry.table)];

@@ -128,10 +128,17 @@ drill_filter_block <- blockr.core::new_block_class(
   ui = blockr.core::js_module("js/drill-filter-block.js"),
   requests = c(
     value_filter_requests,
-    list(unresolved = function(data, state) {
-      resolve_claim_tables(value_filter_state(state),
-                           filter_input_shape(data))$unresolved
-    })
+    list(
+      unresolved = function(data, state) {
+        resolve_claim_tables(value_filter_state(state),
+                             filter_input_shape(data))$unresolved
+      },
+      # The claims with the tables they resolve to, which the widget shows.
+      resolved = function(data, state) {
+        resolve_claim_tables(value_filter_state(state),
+                             filter_input_shape(data))$state$columns
+      }
+    )
   ),
   output = dm_output
 )
