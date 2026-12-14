@@ -28,50 +28,33 @@ Description: Blocks for working with relational data in 'blockr.core'
     in the browser.
 License: GPL (>= 3)
 Encoding: UTF-8
-Roxygen: list(markdown = TRUE)
+Roxygen: list(markdown = TRUE, roclets = c("collate", "namespace", "rd",
+    "blockr.core::block_registration_roclet"))
 URL: https://blockr.site, https://github.com/BristolMyersSquibb/blockr.dm
 BugReports: https://github.com/BristolMyersSquibb/blockr.dm/issues
+Remotes:
+    BristolMyersSquibb/blockr.core@js-state
 Imports:
-    blockr.core,
-    blockr.dplyr,
-    blockr.ui,
+    blockr.core (>= 0.2.0),
     dm,
-    dplyr,
     htmltools,
-    rlang,
-    shiny,
-    stats,
-    utils
+    stats
 Suggests:
-    blockr.ai,
-    blockr.dag,
-    blockr.dock,
-    bslib,
-    chromote,
-    DBI,
-    dbplyr,
-    DT,
     insuranceData,
-    jsonlite,
     nycflights13,
-    reactives,
-    RSQLite,
-    rvest,
-    safetyData,
-    shinytest2,
-    testthat (>= 3.0.0),
-    withr
+    testthat (>= 3.0.0)
 Config/testthat/edition: 3
 Config/Needs/lint: shinytest2
 Config/Needs/website:
     DiagrammeR,
     DiagrammeRsvg
-Remotes:
-    BristolMyersSquibb/blockr.ai,
-    BristolMyersSquibb/blockr.core,
-    BristolMyersSquibb/blockr.dplyr,
-    BristolMyersSquibb/blockr.ui,
-    BristolMyersSquibb/blockr.dag,
-    BristolMyersSquibb/blockr.dock,
-    nbenn/reactives
 Config/roxygen2/version: 8.1.0
+Collate: 
+    'dm-example-data.R'
+    'dm-helpers.R'
+    'dm-output.R'
+    'dm-example-block.R'
+    'dm-keylines.R'
+    'dm-pull-block.R'
+    'dm-select-block.R'
+    'zzz.R'

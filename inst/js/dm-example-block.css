@@ -1,0 +1,7 @@
+@import "./legacy-ui.css";
+
+.dm-picker-wrap {
+  width: 100%;
+  overflow: visible;
+  position: relative;
+}

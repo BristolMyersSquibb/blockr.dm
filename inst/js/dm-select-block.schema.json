@@ -1,0 +1,13 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "properties": {
+    "tables": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Tables of the dm to keep. Empty keeps every table."
+    }
+  },
+  "required": ["tables"],
+  "additionalProperties": false
+}

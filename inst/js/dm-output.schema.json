@@ -1,0 +1,59 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "properties": {
+    "renderer": {
+      "type": "object",
+      "properties": {
+        "package": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The renderer's package, or null for one whose module an app script serves."
+        },
+        "id": {
+          "type": "string",
+          "description": "The renderer's id within its package, its name, which a request of its own names."
+        },
+        "module": {
+          "type": "string",
+          "description": "Where R serves the renderer's module."
+        },
+        "css": {
+          "type": "string",
+          "description": "Where R serves the stylesheet beside the module, where it has one."
+        }
+      },
+      "required": [
+        "package",
+        "id",
+        "module"
+      ],
+      "description": "The renderer that draws the output, which R adds to every output it sends, as the method of the output's class gives it in R, so that the client loads the renderer the first time that an output names it."
+    },
+    "html": {
+      "type": "string",
+      "description": "The Key-lines schematic of the dm's tables and keys, as HTML."
+    },
+    "table": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "The table that the preview shows, or null."
+    },
+    "preview": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "description": "A page of the table that the user clicked, as a table output holds it, or null."
+    }
+  },
+  "required": [
+    "renderer",
+    "html"
+  ],
+  "description": "A dm: its tables and keys as the Key-lines schematic, and a page of one table."
+}

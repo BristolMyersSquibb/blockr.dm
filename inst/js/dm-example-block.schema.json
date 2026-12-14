@@ -1,0 +1,13 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "properties": {
+    "dataset": {
+      "type": "string",
+      "enum": ["bi_star_schema", "nycflights13", "insurancedata"],
+      "description": "The example data model to load: bi_star_schema (a small sales star schema), nycflights13 or insurancedata."
+    }
+  },
+  "required": ["dataset"],
+  "additionalProperties": false
+}
