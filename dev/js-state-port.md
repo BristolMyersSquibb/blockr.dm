@@ -33,10 +33,9 @@ classes, and a `dm_output` family that draws a dm. Run with
 1. Filter trail: out of scope for the port, to be redone later. The ported
    filters write no trail. (On main the clause is keyed by the block's
    namespace, which a block class does not know.)
-2. Crossfilter ships its lookup tables to the browser. That becomes one large
-   request answer, which the client caches. Core says requests should be
-   bounded by their author; this one is the whole dataset by design. Needs a
-   decision that this is fine, or a streamed/binary body.
+2. Crossfilter keeps sending its lookup tables to the browser, as one large
+   request answer. Decided: that is the point of the block, and the lookups
+   are bounded by the columns in use. Not a blocker.
 3. Subclassing. blockr.pharma's population filter passes its own `class`
    through `...` of `new_crossfilter_block()`. With classes, pharma builds a
    class from `crossfilter_block`'s properties instead, which works, but its
@@ -65,7 +64,7 @@ classes, and a `dm_output` family that draws a dm. Run with
 | flatten | 270 R | two table pickers, dependent options | 0.5 d |
 | dm_filter | 230 R | reuses blockr.dplyr's filter UI, so it waits for the dplyr port | 0.5 d after dplyr |
 | value_filter + drill_filter | 1300 R, 720 JS | lazy per-column values map well to requests; no trail, ctrl channel (4) | 2-3 d |
-| crossfilter | 1800 R, 3300 JS | 12 Shiny inputs and 3 messages to map to state and requests; lookups (2); pharma subclass (3) | 3-5 d |
+| crossfilter | 1800 R, 3300 JS | 12 Shiny inputs and 3 messages to map to state and requests; pharma subclass (3) | 3-5 d |
 | tests | | R tests of expr and requests, module tests | 1-2 d |
 
 About 9-13 days for the package, most of it in crossfilter and the value
