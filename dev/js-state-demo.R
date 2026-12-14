@@ -20,6 +20,12 @@ board <- new_board(
       columns = "quantity", modes = list(quantity = "single"),
       values = list(quantity = "3")
     )),
+    x = new_crossfilter_block(
+      active_dims = list(customers = c("segment", "city"),
+                         products = "unit_price"),
+      filters = list(customers = list(segment = "Consumer")),
+      featured = c("segment", "city"), pinned = "segment"
+    ),
     d = new_drill_filter_block(state = list(columns = list(
       list(name = "customer_id", mode = "multi", values = c("1", "2")),
       list(name = "order_year", mode = "multi", values = "2024")
@@ -28,7 +34,8 @@ board <- new_board(
   links = c(
     ab = new_link("a", "b", "data"), bc = new_link("b", "c", "data"),
     af = new_link("a", "f", "data"), fg = new_link("f", "g", "data"),
-    gh = new_link("g", "h", "data"), ad = new_link("a", "d", "data")
+    gh = new_link("g", "h", "data"), ad = new_link("a", "d", "data"),
+    ax = new_link("a", "x", "data")
   ),
   id = "dm-demo"
 )

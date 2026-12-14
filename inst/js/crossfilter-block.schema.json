@@ -1,0 +1,62 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "properties": {
+    "active_dims": {
+      "type": "object",
+      "description": "Per table, the columns that have a filter card, as {table: [column, ...]}."
+    },
+    "filters": {
+      "type": "object",
+      "description": "Per table and column, the categorical levels kept, as {table: {column: [level, ...]}}. __NA__ and __EMPTY__ pick missing and empty values."
+    },
+    "range_filters": {
+      "type": "object",
+      "description": "Per table and column, the range kept, as {table: {column: [min, max]}}. A date is its day number."
+    },
+    "measure": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "What the bars count: .count for rows, or table.column of a numeric column."
+    },
+    "agg_func": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "How a measure aggregates: sum or mean."
+    },
+    "featured": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Columns shown up front, as pills."
+    },
+    "pinned": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "The column the board is grouped by."
+    },
+    "groups": {
+      "type": "object",
+      "description": "Group definitions per column: {column: {columns: [{name, members, custom}], hidden_pools}}."
+    },
+    "subgroup": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "A second grouping column."
+    },
+    "group_none": {
+      "type": "boolean",
+      "description": "Whether the group select offers (none)."
+    }
+  },
+  "additionalProperties": false
+}

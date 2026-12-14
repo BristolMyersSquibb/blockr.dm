@@ -38,6 +38,8 @@ Imports:
     blockr.core (>= 0.2.0),
     dm,
     dplyr,
+    jsonlite,
+    rlang,
     htmltools,
     stats
 Suggests:
@@ -51,9 +53,12 @@ Config/Needs/website:
     DiagrammeRsvg
 Config/roxygen2/version: 8.1.0
 Collate: 
+    'crossfilter-backends.R'
+    'crossfilter-helpers.R'
+    'dm-output.R'
+    'crossfilter-block.R'
     'dm-example-data.R'
     'dm-helpers.R'
-    'dm-output.R'
     'dm-example-block.R'
     'dm-flatten-block.R'
     'dm-keylines.R'

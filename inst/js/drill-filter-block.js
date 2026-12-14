@@ -21,6 +21,7 @@ export default {
     el.replaceChildren(wrap);
     const filter = mountFilter(host, body);
     const unresolved = follow(host, "unresolved", {
+      reads: () => host.state().state ?? null,
       answer(answer) {
         const cols = [...new Set(Array.isArray(answer) ? answer.map(String) : [])];
         note.style.display = cols.length ? "" : "none";
