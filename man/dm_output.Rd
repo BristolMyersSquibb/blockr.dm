@@ -3,6 +3,7 @@
 \name{dm_output}
 \alias{dm_output}
 \alias{dm_output.dm}
+\alias{dm_output.data.frame}
 \alias{dm_output.default}
 \alias{output_schema.dm_output}
 \title{dm output}
@@ -10,6 +11,8 @@
 dm_output(result, options = list(), info = list(), params = list(), ...)
 
 \method{dm_output}{dm}(result, options = list(), info = list(), params = list(), ...)
+
+\method{dm_output}{data.frame}(result, options = list(), info = list(), params = list(), ...)
 
 \method{dm_output}{default}(result, options = list(), info = list(), params = list(), ...)
 

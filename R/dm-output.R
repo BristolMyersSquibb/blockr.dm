@@ -14,7 +14,7 @@ dm_output <- blockr.core::new_output_family(
   },
   "dm_output",
   options = blockr.core::new_n_rows_option,
-  families = blockr.core::text_output,
+  families = list(blockr.core::table_output, blockr.core::text_output),
   renderer = blockr.core::new_renderer(
     "dm_output",
     blockr.core::js_module("js/dm-output.js")
@@ -44,6 +44,14 @@ dm_output.dm <- function(result, options = list(), info = list(),
     out$preview <- preview
   }
   blockr.core::new_block_output(out, "dm_output")
+}
+
+#' @rdname dm_output
+#' @export
+dm_output.data.frame <- function(result, options = list(), info = list(),
+                                 params = list(), ...) {
+  blockr.core::table_output(result, options = options, info = info,
+                            params = params, ...)
 }
 
 #' @rdname dm_output

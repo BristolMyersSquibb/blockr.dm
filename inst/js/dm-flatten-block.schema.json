@@ -1,0 +1,26 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "properties": {
+    "start_table": {
+      "type": "string",
+      "description": "The table of the dm to start from, whose rows the result keeps."
+    },
+    "include_tables": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Tables to join onto the start table. Empty joins every table reachable from it."
+    },
+    "join_type": {
+      "type": "string",
+      "enum": ["left", "inner", "full", "right"],
+      "description": "The join that adds each table."
+    },
+    "recursive": {
+      "type": "boolean",
+      "description": "Whether to follow foreign keys beyond the tables that the start table references directly."
+    }
+  },
+  "required": ["start_table", "include_tables", "join_type", "recursive"],
+  "additionalProperties": false
+}

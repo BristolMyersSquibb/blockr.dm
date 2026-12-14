@@ -37,6 +37,7 @@ Remotes:
 Imports:
     blockr.core (>= 0.2.0),
     dm,
+    dplyr,
     htmltools,
     stats
 Suggests:
@@ -54,7 +55,10 @@ Collate:
     'dm-helpers.R'
     'dm-output.R'
     'dm-example-block.R'
+    'dm-flatten-block.R'
     'dm-keylines.R'
     'dm-pull-block.R'
     'dm-select-block.R'
+    'value-filter-helpers.R'
+    'value-filter-block.R'
     'zzz.R'

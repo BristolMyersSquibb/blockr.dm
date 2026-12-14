@@ -1,0 +1,31 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "properties": {
+    "state": {
+      "type": "object",
+      "description": "The filter: columns, a list of entries, and operator.",
+      "properties": {
+        "columns": {
+          "type": "array",
+          "description": "One entry per filtered column.",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": { "type": "string", "description": "The column." },
+              "table": { "type": "string", "description": "The column's table, on a dm input." },
+              "mode": { "type": "string", "enum": ["single", "multi"], "description": "Single or multi select." },
+              "values": { "type": "array", "items": { "type": "string" }, "description": "The values to keep. <NA> and <empty> pick missing and empty values. Empty keeps every row." },
+              "type": { "type": "string", "enum": ["", "logical", "integer", "numeric"], "description": "The column's type, by which the values are cast." }
+            },
+            "required": ["name", "values"]
+          }
+        },
+        "operator": { "type": "string", "enum": ["&", "|"], "description": "How the columns' conditions combine on a data frame: & (all) or | (any). A dm always combines with &." }
+      },
+      "required": ["columns"]
+    }
+  },
+  "required": ["state"],
+  "additionalProperties": false
+}

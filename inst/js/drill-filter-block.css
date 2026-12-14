@@ -1,0 +1,380 @@
+@import "./legacy-ui.css";
+
+/* ---- blockr.dplyr main: blockr-popover.css */
+/* --- Shared popover panel ---
+   The floating popover of the older engines. blockr.dplyr's own blocks use
+   the settings band instead, but blockr.dm (value filter), blockr.pharma
+   (flag filter), blockr.input and the blockr.viz / blockr.ggplot drilldown
+   config still draw .blockr-popover-*. blockr.ui's controls_dep() does not
+   carry these rules, so they stay here until those callers move off. --- */
+.blockr-popover {
+  position: absolute;
+  right: 0;
+  top: 32px;
+  z-index: 1000;
+  background: var(--blockr-color-bg-surface);
+  border: 1px solid var(--blockr-color-border-default);
+  border-radius: 8px;
+  box-shadow: var(--blockr-shadow-md);
+  padding: 12px 14px;
+  min-width: 280px;
+}
+
+.blockr-popover-row {
+  margin-bottom: 10px;
+}
+
+.blockr-popover-row:last-child {
+  margin-bottom: 0;
+}
+
+.blockr-popover-label {
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--blockr-color-text-muted);
+  margin-bottom: 0.25rem;
+}
+
+.blockr-popover-input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 8px 12px;
+  font-size: var(--blockr-font-size-base);
+  border: 1px solid var(--blockr-color-border-default);
+  border-radius: 8px;
+  background: var(--blockr-color-bg-field);
+  color: var(--blockr-color-text-default);
+  outline: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.blockr-popover-input:focus {
+  background: var(--blockr-color-bg-surface);
+  border-color: var(--blockr-color-border-accent);
+  box-shadow: var(--blockr-focus-ring);
+}
+
+.blockr-popover-select-wrap {
+  width: 100%;
+}
+
+.blockr-popover-select-wrap .blockr-select__control {
+  background-color: var(--blockr-color-bg-field);
+  border: 1px solid var(--blockr-color-border-default);
+  border-radius: 8px;
+  padding: 6px 12px;
+  min-height: 38px;
+}
+
+.blockr-popover-select-wrap .blockr-select--open .blockr-select__control,
+.blockr-popover-select-wrap .blockr-select__control:focus-within {
+  border-color: var(--blockr-color-border-accent);
+  box-shadow: var(--blockr-focus-ring);
+}
+
+/* Shared popover toggle pill (self-labeling) */
+.blockr-popover-toggle {
+  font-size: 11px !important;
+  margin: 2px 4px 6px 0;
+}
+
+.blockr-popover-toggle-active {
+  color: var(--blockr-color-text-accent) !important;
+  background: var(--blockr-color-bg-accent-subtle) !important;
+  border-color: var(--blockr-color-border-accent-subtle) !important;
+}
+
+/* ---- blockr.dm main: value-filter-block.css */
+/* blockr.dm value filter block — thin layout on top of blockr.dplyr's shared styles. */
+
+/* Gear options band. Replaces the old floating .blockr-popover: an in-flow,
+   full-width band between the gear header and the body, so opening it pushes
+   the block content down instead of floating over it, and it shrinks to the
+   block width instead of overflowing a narrow sidebar (no min-width:280px).
+   Design-system settings band, mirroring blockr.viz's settings-band.css. */
+.bi-filter-settings {
+  border: 1px solid var(--blockr-color-border, #e5e7eb);
+  border-radius: 8px;
+  padding: 12px 14px 16px;
+  margin-bottom: 10px;
+  background: #fff;
+  box-sizing: border-box;
+  position: relative;
+}
+
+/* Beak on the top-right edge pointing at the gear button (shown only while
+   open — the band is display:none when closed, so ::before never renders). */
+.bi-filter-settings::before {
+  content: "";
+  position: absolute;
+  top: -6px;
+  right: 8px;
+  width: 10px;
+  height: 10px;
+  background: #fff;
+  border-left: 1px solid var(--blockr-color-border, #e5e7eb);
+  border-top: 1px solid var(--blockr-color-border, #e5e7eb);
+  transform: rotate(45deg);
+}
+
+/* Let the selects inside shrink to the band width. */
+.bi-filter-settings .blockr-popover-select-wrap { min-width: 0; }
+
+.bi-filter-body {
+  display: flex;
+  flex-direction: column;
+}
+
+/* Per-column entry: label on top, full-width select below (classic form
+   field, like shiny::selectInput). Value filters often sit in a narrow
+   sidebar, so the select gets the whole row width. The .blockr-row bordered
+   pill (from blockr-blocks.css) wraps just the select. */
+.bi-filter-item {
+  margin-bottom: 8px;
+  min-width: 0;
+}
+
+.bi-filter-item:last-child {
+  margin-bottom: 0;
+}
+
+.bi-filter-item .bi-filter-row {
+  margin-bottom: 0;
+}
+
+.bi-filter-label {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.bi-filter-label-sublabel {
+  font-size: 0.75rem;
+  font-weight: normal;
+  color: var(--blockr-grey-500, #6b7280);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.bi-filter-select-wrap {
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 0;
+}
+
+.bi-filter-empty {
+  padding: 6px 2px;
+  font-size: 0.8125rem;
+  color: var(--blockr-grey-500, #6b7280);
+  font-style: italic;
+}
+
+.bi-filter-mode-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.bi-filter-mode-row .blockr-popover-label {
+  margin-bottom: 0;
+}
+
+/* Boolean column: one compact design-system checkbox row (no label-above,
+   no bordered row wrap). The markup is blockr.ui's Blockr.checkbox(); the
+   CSS is vendored from blockr.dplyr's settings-band checkbox (canonical
+   boolean control), with scoped additions only. */
+.blockr-checkbox {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  font-size: var(--blockr-font-size-sm, 0.8125rem);
+  color: var(--blockr-grey-700, #374151);
+  min-height: 26px;
+  user-select: none;
+  position: relative;
+  margin-bottom: 0;           /* neutralize bootstrap label margin */
+  font-weight: var(--blockr-font-weight-normal, 400);
+}
+
+.blockr-checkbox input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+}
+
+.blockr-checkbox__box {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  border: 1px solid var(--blockr-grey-300, #d1d5db);
+  border-radius: 4px;
+  background: #fff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.blockr-checkbox:hover .blockr-checkbox__box {
+  border-color: var(--blockr-grey-400, #9ca3af);
+}
+
+.blockr-checkbox input:checked + .blockr-checkbox__box {
+  background: var(--blockr-color-primary, #2563eb);
+  border-color: var(--blockr-color-primary, #2563eb);
+}
+
+.blockr-checkbox input:focus-visible + .blockr-checkbox__box {
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+}
+
+.blockr-checkbox__box svg {
+  opacity: 0;
+  transform: scale(0.5);
+  transition: opacity 0.15s ease, transform 0.15s ease;
+}
+
+.blockr-checkbox input:checked + .blockr-checkbox__box svg {
+  opacity: 1;
+  transform: scale(1);
+}
+
+/* Tighter stacking for a run of flag checkboxes. */
+.bi-filter-item-bool {
+  margin-bottom: 4px;
+}
+
+/* The row as the flag filter draws it: 14px name at weight 500, the label
+   muted after it and cut with "...", the hover wash. */
+.bi-filter-bool-checkbox {
+  display: flex;
+  max-width: none;
+  overflow: hidden;
+  white-space: nowrap;
+  padding: 5px 10px;
+  margin: 0 -10px;
+  border-radius: var(--blockr-radius-sm, 4px);
+  font-size: var(--blockr-font-size-base, 0.875rem);
+  line-height: 20px;
+  color: var(--blockr-color-text-default, #111827);
+}
+
+.bi-filter-bool-checkbox:hover {
+  background: var(--blockr-color-bg-hover, #f3f4f6);
+}
+
+.bi-filter-bool-checkbox .blockr-checkbox__label {
+  flex-shrink: 0;
+  font-weight: 500;
+}
+
+.bi-filter-bool-checkbox .bi-filter-label-sublabel {
+  min-width: 0;
+  font-size: var(--blockr-font-size-sm, 0.8125rem);
+  color: var(--blockr-color-text-muted, #6b7280);
+}
+
+.bi-filter-item-bool:has(+ .bi-filter-item-bool) {
+  margin-bottom: 0;
+}
+
+/* In the card body a flag row reads as a row of Blockr.Select's multi list:
+   no box, the 14px tick in the accent, in a slot every row keeps. */
+.bi-filter-bool-checkbox .blockr-checkbox__box,
+.bi-filter-bool-checkbox:hover .blockr-checkbox__box,
+.bi-filter-bool-checkbox input:checked + .blockr-checkbox__box {
+  width: 14px;
+  height: 14px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--blockr-color-text-accent, #2563eb);
+  transition: none;
+}
+
+.bi-filter-bool-checkbox .blockr-checkbox__box svg {
+  width: 14px;
+  height: 14px;
+  transform: none;
+  transition: none;
+}
+
+.bi-filter-bool-checkbox input:focus-visible + .blockr-checkbox__box {
+  box-shadow: none;
+  outline: var(--blockr-focus-outline);
+  outline-offset: 2px;
+}
+
+/* AND/OR combinator pill (gear popover Combine row). */
+.bi-filter-op-toggle {
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+/* Drill filter: the line shown when a claim names a column no table in the dm
+   carries, so the filter could not apply it. Muted rather than alarming — it
+   reports a sender that claimed a derived column, which is a board-authoring
+   mistake, not a runtime failure. Absent (renders nothing) while every claim
+   resolves, so the drill filter looks exactly like a value filter until one
+   does not. */
+.drill-filter-note {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--blockr-color-border, #e5e7eb);
+  border-left: 3px solid var(--blockr-color-warning, #d97706);
+  border-radius: 6px;
+  background: var(--blockr-color-surface-muted, #f9fafb);
+}
+
+.drill-filter-note-head {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--blockr-color-text, #111827);
+}
+
+.drill-filter-note-hint {
+  font-size: 0.75rem;
+  color: var(--blockr-color-text-muted, #6b7280);
+}
+
+/* A value the other columns' picks leave no rows for: muted, as in the
+   crossfilter's lists (.dm-cf-tw-row.empty). The JS sinks it to the end of
+   the list and marks the row; a picked value keeps its colour. The list is
+   portalled to <body>, so the rule is not scoped to the block. */
+.blockr-select__option.bi-filter-opt-empty:not(.blockr-select__option--selected) {
+  color: var(--blockr-color-text-muted);
+}
+.blockr-select__option.bi-filter-opt-empty:hover {
+  color: var(--blockr-color-text-default);
+}
+
+/* Each value's row count under the other picks, right-aligned at 11px in
+   tabular figures, like the crossfilter's counts. The JS writes it into
+   data-bi-count; the row keeps room for it so the name ellipsizes first. */
+.blockr-select__option[data-bi-count] {
+  position: relative;
+  padding-right: 52px;
+}
+.blockr-select__option[data-bi-count]::after {
+  content: attr(data-bi-count);
+  position: absolute;
+  right: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 11px;
+  font-weight: var(--blockr-font-weight-normal, 400);
+  font-variant-numeric: tabular-nums;
+  color: var(--blockr-color-text-muted);
+}

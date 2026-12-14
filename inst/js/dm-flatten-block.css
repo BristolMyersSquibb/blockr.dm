@@ -1,0 +1,6 @@
+@import "./legacy-ui.css";
+
+.dm-flatten-card { display: grid; gap: 4px; overflow: visible; position: relative; }
+.dm-flatten-label { font-size: 12px; color: var(--blockr-color-text-secondary, #6b7280); margin-top: 4px; }
+.dm-flatten-options { padding: 4px 0; }
+.dm-picker-wrap { width: 100%; overflow: visible; position: relative; }

@@ -12,13 +12,21 @@ import Blockr from "./legacy-ui.js";
 /**
  * @param {import("@blockr/core").BlockHost<any>} host
  * @param {HTMLElement} el
- * @param {{ arg: string, request: string, mode: "single" | "multi", placeholder?: string }} opts
- * @returns {() => void} the cleanup
+ * @param {{ arg: string, request: string, mode: "single" | "multi", placeholder?: string,
+ *   exclude?: () => string[] }} opts
+ *   `exclude` names tables the picker leaves out, read on each refresh().
+ * @returns {{ release: () => void, refresh: () => void }}
  */
-export function tablePicker(host, el, { arg, request, mode, placeholder }) {
+export function tablePicker(host, el, { arg, request, mode, placeholder, exclude }) {
   const multi = mode === "multi";
   /** @type {Array<{ value: string, label: string }>} */
+  let all = [];
+  /** @type {Array<{ value: string, label: string }>} */
   let options = [];
+  const filtered = () => {
+    const out = new Set(exclude ? exclude() : []);
+    return all.filter((o) => !out.has(o.value));
+  };
   /** @type {string[] | string} */
   let shown = multi ? [] : "";
 
@@ -50,19 +58,26 @@ export function tablePicker(host, el, { arg, request, mode, placeholder }) {
 
   const offer = follow(host, request, {
     answer(answer) {
-      options = Array.isArray(answer)
+      all = Array.isArray(answer)
         ? answer.map((/** @type {any} */ t) => ({
             value: String(Array.isArray(t.name) ? t.name[0] : t.name),
             label: String((Array.isArray(t.label) ? t.label[0] : t.label) ?? ""),
           }))
         : [];
+      options = filtered();
       select.setOptions(options, shown);
     },
   });
 
-  return () => {
-    offer.release();
-    binding.release();
-    select.destroy?.();
+  return {
+    refresh() {
+      options = filtered();
+      select.setOptions(options, shown);
+    },
+    release() {
+      offer.release();
+      binding.release();
+      select.destroy?.();
+    },
   };
 }

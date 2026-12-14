@@ -10,6 +10,7 @@ export default {
     const wrap = document.createElement("div");
     wrap.className = "dm-picker-wrap";
     el.replaceChildren(wrap);
-    return tablePicker(host, wrap, { arg: "table", request: "tables", mode: "single" });
+    const picker = tablePicker(host, wrap, { arg: "table", request: "tables", mode: "single" });
+    return picker.release;
   },
 };

@@ -10,6 +10,17 @@ new_dm_example_block:
   - dm
   - example
   - data model
+new_dm_flatten_block:
+  id: dm_flatten_block
+  name: dm flatten block
+  description: Flatten a dm into one table
+  category: transform
+  icon: table
+  keywords:
+  - dm
+  - flatten
+  - join
+  - tables
 new_dm_pull_block:
   id: dm_pull_block
   name: dm pull block
@@ -31,4 +42,26 @@ new_dm_select_block:
   - dm
   - tables
   - select
+new_value_filter_block:
+  id: value_filter_block
+  name: value filter block
+  description: Filter rows by the values of chosen columns
+  category: transform
+  icon: funnel
+  keywords:
+  - filter
+  - values
+  - dm
+  - select
+new_drill_filter_block:
+  id: drill_filter_block
+  name: drill filter block
+  description: Filter by what a drill in another block claims
+  category: transform
+  icon: funnel
+  keywords:
+  - drill
+  - filter
+  - claim
+  - dm
 
