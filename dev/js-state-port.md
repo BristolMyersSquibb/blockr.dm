@@ -30,10 +30,9 @@ classes, and a `dm_output` family that draws a dm. Run with
 
 ## Blockers and open questions
 
-1. Filter trail key. The value, drill and crossfilter filters write their
-   clause under `session$ns("")`. A class's `expr` never learns its block ID,
-   so there is no key. Needs a core answer (block ID as a placeholder, or a
-   `block_eval()` argument), or a trail keyed by something else.
+1. Filter trail: out of scope for the port, to be redone later. The ported
+   filters write no trail. (On main the clause is keyed by the block's
+   namespace, which a block class does not know.)
 2. Crossfilter ships its lookup tables to the browser. That becomes one large
    request answer, which the client caches. Core says requests should be
    bounded by their author; this one is the whole dataset by design. Needs a
@@ -65,7 +64,7 @@ classes, and a `dm_output` family that draws a dm. Run with
 | add_keys | 280 R | selects | 0.5 d |
 | flatten | 270 R | two table pickers, dependent options | 0.5 d |
 | dm_filter | 230 R | reuses blockr.dplyr's filter UI, so it waits for the dplyr port | 0.5 d after dplyr |
-| value_filter + drill_filter | 1300 R, 720 JS | lazy per-column values map well to requests; trail key (1), ctrl channel (4) | 2-3 d |
+| value_filter + drill_filter | 1300 R, 720 JS | lazy per-column values map well to requests; no trail, ctrl channel (4) | 2-3 d |
 | crossfilter | 1800 R, 3300 JS | 12 Shiny inputs and 3 messages to map to state and requests; lookups (2); pharma subclass (3) | 3-5 d |
 | tests | | R tests of expr and requests, module tests | 1-2 d |
 
