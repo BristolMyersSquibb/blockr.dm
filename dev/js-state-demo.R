@@ -5,8 +5,24 @@ pkgload::load_all(file.path(wt, "js-state-core"), quiet = TRUE)
 pkgload::load_all(file.path(wt, "js-state-dm"), quiet = TRUE)
 options(shiny.port = as.integer(Sys.getenv("PORT", "4317")),
         shiny.launch.browser = FALSE, shiny.host = "127.0.0.1")
+options(dm.use_igraph = FALSE)
+cdisc <- paste(
+  "local({",
+  "  tbls <- list(adsl = pharmaverseadam::adsl, adae = pharmaverseadam::adae)",
+  "  d <- do.call(dm::dm, tbls)",
+  "  d <- dm::dm_add_pk(d, adsl, USUBJID)",
+  "  dm::dm_add_fk(d, adae, USUBJID, adsl)",
+  "})",
+  sep = "\n"
+)
 board <- new_board(
   blocks = c(
+    p = new_static_block(cdisc, block_name = "CDISC"),
+    q = new_crossfilter_block(
+      active_dims = list(adsl = c("SEX", "RACE"), adae = "AESEV"),
+      featured = c("SEX", "RACE", "ARM"), pinned = "ARM",
+      block_name = "Population"
+    ),
     a = new_dm_example_block("bi_star_schema"),
     b = new_dm_select_block(tables = c("orders", "customers", "products")),
     c = new_dm_pull_block(table = "orders"),
@@ -35,7 +51,8 @@ board <- new_board(
     ab = new_link("a", "b", "data"), bc = new_link("b", "c", "data"),
     af = new_link("a", "f", "data"), fg = new_link("f", "g", "data"),
     gh = new_link("g", "h", "data"), ad = new_link("a", "d", "data"),
-    ax = new_link("a", "x", "data")
+    ax = new_link("a", "x", "data"),
+    pq = new_link("p", "q", "data")
   ),
   id = "dm-demo"
 )

@@ -1,7 +1,27 @@
 # Porting blockr.dm to js-state blockr
 
-Spike on branch `js-state-poc`: the example, select and pull blocks as block
-classes, and a `dm_output` family that draws a dm. Run with
+Branch `js-state-poc`: the example, select, pull, flatten, value filter,
+drill filter and crossfilter blocks as block classes, with main's
+constructor and argument names, and a `dm_output` family that draws a dm.
+Not ported: dm_block (variadic), add_keys, dm_filter.
+
+## How the filters are ported
+
+- Value and drill filter: main's widget, `inst/js/value-filter-widget.js`,
+  is main's FilterBlock with its edges changed; `value-filter-mount.js` ties
+  it to the host. An entry carries the column's `type`, written by the
+  widget, by which R casts values, since `expr` never sees the data. A dm is
+  recognised by entries that name a table. A drill claim without a table is
+  resolved as the block runs, by `drill_filter()`, and the widget shows it
+  at its table through the request `resolved`.
+- Single select: an empty single entry no longer gets its first value from
+  R. The widget fills it when the user adds the column, so an entry added in
+  code with no values filters nothing.
+- Crossfilter: main's widget, `inst/js/crossfilter-widget.js`, unchanged but
+  for its edges. Its data comes from the request `payload`
+  (`crossfilter_payload()`, exported for pharma's population filter, which
+  passes its `subject_unit`). Ranges are compared as numbers, which is right
+  for numbers and Dates and wrong for POSIXct. Run with
 `_worktrees/js-state-run/run.sh dev/js-state-demo.R` (port 4317).
 
 ## What the spike does
