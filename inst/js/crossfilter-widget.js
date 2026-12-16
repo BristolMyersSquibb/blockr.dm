@@ -3168,10 +3168,13 @@ export class CrossfilterBlock {
     // round-trip from re-firing input$crossfilter_input with a value
     // R already owns.
     if (this._suppressSubmit) return;
+    // A zero delay still folds the changes of one event (reset all, a
+    // card's clear) into one submit. Range drags apply silently and submit
+    // once on drag-end, so nothing here needs a longer wait.
     if (this._submitTimer) clearTimeout(this._submitTimer);
     this._submitTimer = setTimeout(() => {
       this._emit('filters', this.getValue());
-    }, 100);
+    }, 0);
   }
 }
 
